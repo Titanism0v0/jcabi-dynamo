@@ -5,11 +5,13 @@
 package com.jcabi.dynamo.mock;
 
 import com.jcabi.dynamo.Attributes;
+import com.jcabi.dynamo.Frame;
 import com.jcabi.dynamo.Item;
 import com.jcabi.dynamo.Region;
 import com.jcabi.dynamo.Table;
 import org.hamcrest.MatcherAssert;
 import org.hamcrest.Matchers;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValueUpdate;
@@ -92,6 +94,44 @@ final class MkItemTest {
             "does not update attribute correctly",
             item.get(first).s(),
             Matchers.equalTo("néw")
+        );
+    }
+
+    @Test
+    void retainsTheFilteredOriginFrame() throws Exception {
+        final String name = "origin";
+        final String key = "identity";
+        final String state = "status";
+        final String team = "groupname";
+        final Table table = new MkRegion(
+            new H2Data().with(name, new String[]{key}, state, team)
+        ).table(name);
+        table.put(new Attributes().with(key, "a").with(state, "open").with(team, "red"));
+        table.put(new Attributes().with(key, "b").with(state, "closed").with(team, "red"));
+        table.put(new Attributes().with(key, "c").with(state, "open").with(team, "blue"));
+        final Frame filtered = table.frame().where(state, "open").where(team, "red");
+        final Frame actual = filtered.iterator().next().frame();
+        Assertions.assertAll(
+            () -> Assertions.assertSame(
+                filtered, actual, "The originating frame must be retained"
+            ),
+            () -> Assertions.assertEquals(
+                1, actual.size(), "Both original conditions must remain active"
+            )
+        );
+    }
+
+    @Test
+    void keepsTheUnfilteredFrameOfAnInsertedItem() throws Exception {
+        final String name = "inserted";
+        final String key = "member";
+        final Table table = new MkRegion(
+            new H2Data().with(name, new String[]{key})
+        ).table(name);
+        final Item first = table.put(new Attributes().with(key, "initial"));
+        table.put(new Attributes().with(key, "later"));
+        Assertions.assertEquals(
+            2, first.frame().size(), "An inserted item's frame must be unfiltered"
         );
     }
 }

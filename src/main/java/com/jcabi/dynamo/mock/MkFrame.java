@@ -84,7 +84,8 @@ final class MkFrame extends AbstractCollection<Item> implements Frame {
                         return new MkItem(
                             MkFrame.this.data,
                             MkFrame.this.tbl,
-                            input
+                            input,
+                            MkFrame.this
                         );
                     }
                 }

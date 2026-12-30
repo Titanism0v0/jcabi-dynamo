@@ -57,7 +57,7 @@ final class MkTable implements Table {
         } catch (final IOException ex) {
             throw new IllegalStateException(ex);
         }
-        return new MkItem(this.data, this.self, attrs);
+        return new MkItem(this.data, this.self, attrs, this.frame());
     }
 
     @Override

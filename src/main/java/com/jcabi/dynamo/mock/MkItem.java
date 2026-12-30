@@ -50,16 +50,23 @@ final class MkItem implements Item {
     private final transient Attributes attributes;
 
     /**
+     * Frame that selected or created the item.
+     */
+    private final transient Frame origin;
+
+    /**
      * Public ctor.
      *
      * @param dta Data
      * @param tbl Table
      * @param attribs Map of attributes
+     * @param frame Originating frame
      */
-    MkItem(final MkData dta, final String tbl, final Attributes attribs) {
+    MkItem(final MkData dta, final String tbl, final Attributes attribs, final Frame frame) {
         this.data = dta;
         this.table = tbl;
         this.attributes = attribs;
+        this.origin = frame;
     }
 
     @Override
@@ -122,6 +129,6 @@ final class MkItem implements Item {
 
     @Override
     public Frame frame() {
-        return new MkFrame(this.data, this.table);
+        return this.origin;
     }
 }
