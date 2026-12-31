@@ -108,6 +108,74 @@ final class H2DataTest {
     }
 
     @Test
+    void replacesExistingItemAndClearsOmittedAttributes() throws Exception {
+        final String table = "people";
+        final String key = "id";
+        final String name = "name";
+        final String old = "old";
+        final MkData data = new H2Data().with(table, new String[] {key}, name, old);
+        data.put(
+            table, new Attributes().with(key, "alice").with(name, "Before").with(old, "stale")
+        );
+        data.put(table, new Attributes().with(key, "alice").with(name, "After"));
+        MatcherAssert.assertThat(
+            "only the replacement item and its supplied attributes should remain",
+            data.iterate(table, new Conditions()),
+            Matchers.contains(
+                Matchers.allOf(
+                    Matchers.hasEntry(name, AttributeValue.builder().s("After").build()),
+                    Matchers.not(Matchers.hasKey(old))
+                )
+            )
+        );
+    }
+
+    @Test
+    void replacesOnlyTheMatchingCompositeKey() throws Exception {
+        final String table = "records";
+        final String hash = "group";
+        final String range = "position";
+        final String attr = "message";
+        final MkData data = new H2Data().with(table, new String[] {hash, range}, attr);
+        data.put(table, new Attributes().with(hash, "g").with(range, "a").with(attr, "old"));
+        data.put(table, new Attributes().with(hash, "g").with(range, "b").with(attr, "keep"));
+        data.put(table, new Attributes().with(hash, "g").with(range, "a").with(attr, "new"));
+        MatcherAssert.assertThat(
+            "only the matching composite key should be replaced",
+            data.iterate(table, new Conditions().with(hash, Conditions.equalTo("g"))),
+            Matchers.containsInAnyOrder(
+                Matchers.allOf(
+                    Matchers.hasEntry(range, AttributeValue.builder().s("a").build()),
+                    Matchers.hasEntry(attr, AttributeValue.builder().s("new").build())
+                ),
+                Matchers.allOf(
+                    Matchers.hasEntry(range, AttributeValue.builder().s("b").build()),
+                    Matchers.hasEntry(attr, AttributeValue.builder().s("keep").build())
+                )
+            )
+        );
+    }
+
+    @Test
+    void readsAnInitiallyOmittedOptionalAttribute() throws Exception {
+        final String table = "optional";
+        final String key = "id";
+        final String attr = "description";
+        final MkData data = new H2Data().with(table, new String[] {key}, attr);
+        data.put(table, new Attributes().with(key, "id1"));
+        MatcherAssert.assertThat(
+            "an omitted attribute must not appear in a returned item",
+            data.iterate(table, new Conditions()),
+            Matchers.contains(
+                Matchers.allOf(
+                    Matchers.hasEntry(key, AttributeValue.builder().s("id1").build()),
+                    Matchers.not(Matchers.hasKey(attr))
+                )
+            )
+        );
+    }
+
+    @Test
     void createsManyTables() throws Exception {
         MatcherAssert.assertThat(
             "should create two tables",

@@ -18,10 +18,11 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
+import java.util.List;
 import java.util.Locale;
-import java.util.stream.Collectors;
+import java.util.Map;
 import javax.sql.DataSource;
 import lombok.EqualsAndHashCode;
 import lombok.ToString;
@@ -144,18 +145,25 @@ public final class H2Data implements MkData {
         throws IOException {
         try {
             JdbcSession session = new JdbcSession(this.jdbc);
-            for (final AttributeValue value : attrs.values()) {
-                session = session.set(H2Data.value(value));
+            final List<String> columns = new ArrayList<>(attrs.size());
+            final List<String> values = new ArrayList<>(attrs.size());
+            for (final Map.Entry<String, AttributeValue> attr : attrs.entrySet()) {
+                columns.add(new Column(attr.getKey()).quoted());
+                values.add("?");
+                session = session.set(H2Data.value(attr.getValue()));
+            }
+            for (final String column : this.columns(table)) {
+                if (attrs.keySet().stream().noneMatch(column::equalsIgnoreCase)) {
+                    columns.add(new Column(column).quoted());
+                    values.add("NULL");
+                }
             }
             session.sql(
                 String.format(
-                    "INSERT INTO %s (%s) VALUES (%s)",
+                    "MERGE INTO %s (%s) VALUES (%s)",
                     H2Data.encodeTableName(table),
-                    attrs.keySet()
-                        .stream()
-                        .map(a -> String.format("`%s`", a))
-                        .collect(Collectors.joining(", ")),
-                    Joiner.on(',').join(Collections.nCopies(attrs.size(), "?"))
+                    Joiner.on(',').join(columns),
+                    Joiner.on(',').join(values)
                 )
             );
             session.execute();
@@ -277,6 +285,14 @@ public final class H2Data implements MkData {
             throw new IOException(ex);
         }
         return this;
+    }
+
+    private Iterable<String> columns(final String table) throws SQLException {
+        return new JdbcSession(this.jdbc).sql(
+            "SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = ?"
+        ).set(H2Data.encodeTableName(table)).select(
+            new ListOutcome<>(rset -> rset.getString(1))
+        );
     }
 
     private static DataSource connection(final String jdbc) {
